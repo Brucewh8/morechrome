@@ -1,0 +1,65 @@
+{
+  "name": "morechrome-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "MoreChrome Windows desktop packaging",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build:frontend": "npm --prefix frontend run build",
+    "desktop:dev": "electron .",
+    "dist:win": "npm run build:frontend && electron-builder --win dir --x64",
+    "dist:win:portable": "npm run build:frontend && electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.morechrome.desktop",
+    "productName": "MoreChrome",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend",
+        "to": "backend",
+        "filter": [
+          "**/*",
+          "!node_modules/puppeteer/.local-chromium/**/*",
+          "!node_modules/puppeteer-core/.local-chromium/**/*",
+          "!.DS_Store"
+        ]
+      },
+      {
+        "from": "frontend/dist",
+        "to": "frontend_dist",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "macos/assets/menubar-logo-monochrome.png",
+        "to": "assets/menubar-logo-monochrome.png"
+      }
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-Windows-${version}-${arch}.${ext}"
+    }
+  }
+}

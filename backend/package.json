@@ -1,0 +1,19 @@
+{
+  "name": "more-chrome-backend",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "description": "Backend API and Chromium Launcher for Multi-Profile Manager",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "mcp:start": "node mcp/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "proxy-chain": "^2.4.0",
+    "puppeteer": "24.39.1",
+    "uuid": "^9.0.1"
+  }
+}
