@@ -15,6 +15,7 @@ const {
     saveSettings
 } = require('./src/profileManager');
 const { launchBrowser, closeBrowser, getBrowserStatus } = require('./src/browserLauncher');
+const { closeProfilesByIds } = require('./src/batchClose');
 
 const DEFAULT_PORT = parseInt(process.env.PORT || '3001', 10);
 const DEFAULT_HOST = process.env.MORECHROME_HOST || '127.0.0.1';
@@ -275,6 +276,15 @@ function createApp(options = {}) {
             res.json({ success: true, status: 'stopped' });
         } catch (e) {
             res.status(500).json({ error: e.message });
+        }
+    });
+
+    app.post('/api/profiles/batch-close', async (req, res) => {
+        try {
+            const result = await closeProfilesByIds(req.body?.ids, closeBrowser);
+            res.json(result);
+        } catch (e) {
+            res.status(e.statusCode || 500).json({ error: e.message });
         }
     });
 

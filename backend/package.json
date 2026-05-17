@@ -5,6 +5,7 @@
   "description": "Backend API and Chromium Launcher for Multi-Profile Manager",
   "main": "server.js",
   "scripts": {
+    "test": "node --test",
     "start": "node server.js",
     "dev": "node --watch server.js",
     "mcp:start": "node mcp/server.js"

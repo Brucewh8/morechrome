@@ -1,10 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Copy, Edit2, Play, Plus, Settings, ShieldAlert, Square, Trash2 } from 'lucide-react';
 import ProfileForm from './components/ProfileForm';
 import ProxyManagerModal from './components/ProxyManagerModal';
 import SettingsModal from './components/SettingsModal';
 import { API_BASE } from './config';
+import {
+  PROFILE_VIEW_ALL,
+  PROFILE_VIEW_RUNNING,
+  getBatchCloseButtonState,
+  getSelectableRunningProfileIds,
+  getVisibleProfiles
+} from './profileView';
 
 const POLL_INTERVAL_ACTIVE_MS = 10000;
 const POLL_INTERVAL_HIDDEN_MS = 30000;
@@ -21,6 +28,45 @@ function App() {
   const [isProxyManagerOpen, setIsProxyManagerOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [profileView, setProfileView] = useState(PROFILE_VIEW_ALL);
+  const [selectedProfileIds, setSelectedProfileIds] = useState([]);
+  const [isBatchClosing, setIsBatchClosing] = useState(false);
+  const [batchCloseFeedback, setBatchCloseFeedback] = useState(null);
+
+  const visibleProfiles = useMemo(
+    () => getVisibleProfiles(profiles, profileView),
+    [profiles, profileView]
+  );
+  const selectableRunningProfileIds = useMemo(
+    () => getSelectableRunningProfileIds(profiles),
+    [profiles]
+  );
+  const selectableRunningProfileIdSet = useMemo(
+    () => new Set(selectableRunningProfileIds),
+    [selectableRunningProfileIds]
+  );
+  const visibleProfileIds = useMemo(
+    () => visibleProfiles.map(profile => profile.id),
+    [visibleProfiles]
+  );
+  const visibleProfileIdSet = useMemo(
+    () => new Set(visibleProfileIds),
+    [visibleProfileIds]
+  );
+  const selectedRunningProfileIds = useMemo(
+    () => selectedProfileIds.filter(id => selectableRunningProfileIdSet.has(id)),
+    [selectedProfileIds, selectableRunningProfileIdSet]
+  );
+  const selectedVisibleProfileIds = useMemo(
+    () => selectedRunningProfileIds.filter(id => visibleProfileIdSet.has(id)),
+    [selectedRunningProfileIds, visibleProfileIdSet]
+  );
+  const isRunningView = profileView === PROFILE_VIEW_RUNNING;
+  const isAllVisibleSelected =
+    isRunningView && visibleProfiles.length > 0 && selectedVisibleProfileIds.length === visibleProfiles.length;
+  const batchCloseButtonState = getBatchCloseButtonState(selectedRunningProfileIds.length, isBatchClosing);
+  const selectColumnCount = isRunningView ? 1 : 0;
+  const tableColumnCount = 5 + selectColumnCount;
 
   const fetchProfiles = async () => {
     try {
@@ -88,6 +134,13 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    setSelectedProfileIds(prev => {
+      const next = prev.filter(id => selectableRunningProfileIdSet.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [selectableRunningProfileIdSet]);
+
   const handleLaunch = async (id) => {
     try {
       await axios.post(`${API_BASE}/profiles/${id}/launch`);
@@ -104,6 +157,68 @@ function App() {
     } catch (e) {
       alert(e.response?.data?.error || 'Close failed');
     }
+  };
+
+  const handleBatchClose = async () => {
+    const idsToClose = selectedRunningProfileIds;
+    if (idsToClose.length === 0) return;
+
+    try {
+      setIsBatchClosing(true);
+      setBatchCloseFeedback(null);
+      const res = await axios.post(`${API_BASE}/profiles/batch-close`, { ids: idsToClose });
+      await fetchProfiles();
+
+      if (res.data?.errors?.length) {
+        const failedIds = res.data.errors.map(item => item.id);
+        setSelectedProfileIds(failedIds);
+        setBatchCloseFeedback({
+          type: 'error',
+          text: `已结束 ${res.data.closedIds?.length || 0} 个环境，${res.data.errors.length} 个环境关闭失败。`
+        });
+      } else {
+        setSelectedProfileIds([]);
+        setBatchCloseFeedback({
+          type: 'success',
+          text: `已结束 ${res.data?.closedIds?.length || idsToClose.length} 个环境。`
+        });
+      }
+    } catch (e) {
+      setBatchCloseFeedback({
+        type: 'error',
+        text: e.response?.data?.error || 'Batch close failed'
+      });
+    } finally {
+      setIsBatchClosing(false);
+    }
+  };
+
+  const handleProfileViewChange = (nextView) => {
+    setProfileView(nextView);
+    setBatchCloseFeedback(null);
+    if (nextView !== PROFILE_VIEW_RUNNING) {
+      setSelectedProfileIds([]);
+    }
+  };
+
+  const handleSelectProfile = (id, checked) => {
+    setBatchCloseFeedback(null);
+    setSelectedProfileIds(prev => {
+      if (checked) {
+        return prev.includes(id) ? prev : [...prev, id];
+      }
+      return prev.filter(profileId => profileId !== id);
+    });
+  };
+
+  const handleSelectVisibleProfiles = (checked) => {
+    setBatchCloseFeedback(null);
+    setSelectedProfileIds(prev => {
+      if (checked) {
+        return Array.from(new Set([...prev, ...visibleProfileIds]));
+      }
+      return prev.filter(id => !visibleProfileIdSet.has(id));
+    });
   };
 
   const handleDelete = async (id) => {
@@ -179,10 +294,67 @@ function App() {
           </div>
         </div>
 
+        <div className="flex flex-col gap-3 mb-4 md:flex-row md:items-center md:justify-between">
+          <div className="inline-flex w-fit rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => handleProfileViewChange(PROFILE_VIEW_ALL)}
+              className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${profileView === PROFILE_VIEW_ALL ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+            >
+              全部环境
+            </button>
+            <button
+              type="button"
+              onClick={() => handleProfileViewChange(PROFILE_VIEW_RUNNING)}
+              className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${isRunningView ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+            >
+              已运行环境
+            </button>
+          </div>
+
+          {isRunningView && (
+            <button
+              type="button"
+              onClick={handleBatchClose}
+              disabled={batchCloseButtonState.disabled}
+              className="w-fit bg-rose-600 hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors shadow-sm"
+            >
+              <Square size={18} />
+              <span>{batchCloseButtonState.label}</span>
+              {selectedRunningProfileIds.length > 0 && (
+                <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-semibold">
+                  {selectedRunningProfileIds.length}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+
+        {isRunningView && batchCloseFeedback && (
+          <div
+            className={`mb-4 rounded-lg border px-4 py-3 text-sm ${batchCloseFeedback.type === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-rose-200 bg-rose-50 text-rose-700'}`}
+            role="status"
+          >
+            {batchCloseFeedback.text}
+          </div>
+        )}
+
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-sm font-semibold">
+                {isRunningView && (
+                  <th className="p-4 w-6">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                      checked={isAllVisibleSelected}
+                      disabled={visibleProfiles.length === 0}
+                      onChange={event => handleSelectVisibleProfiles(event.target.checked)}
+                      aria-label="选择所有已运行环境"
+                    />
+                  </th>
+                )}
                 <th className="p-4 w-6">Status</th>
                 <th className="p-4">Profile Name</th>
                 <th className="p-4 hidden md:table-cell">Notes</th>
@@ -191,13 +363,28 @@ function App() {
               </tr>
             </thead>
             <tbody>
-              {loading && <tr><td colSpan="5" className="p-8 text-center text-slate-500">Loading profiles...</td></tr>}
-              {!loading && profiles.length === 0 && (
-                <tr><td colSpan="5" className="p-8 text-center text-slate-500">No profiles generated yet. Click 'New Profile' to start.</td></tr>
+              {loading && <tr><td colSpan={tableColumnCount} className="p-8 text-center text-slate-500">Loading profiles...</td></tr>}
+              {!loading && visibleProfiles.length === 0 && (
+                <tr>
+                  <td colSpan={tableColumnCount} className="p-8 text-center text-slate-500">
+                    {isRunningView ? '当前没有已运行环境。' : "No profiles generated yet. Click 'New Profile' to start."}
+                  </td>
+                </tr>
               )}
 
-              {profiles.map(profile => (
+              {visibleProfiles.map(profile => (
                 <tr key={profile.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors group">
+                  {isRunningView && (
+                    <td className="p-4 text-center">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                        checked={selectedRunningProfileIds.includes(profile.id)}
+                        onChange={event => handleSelectProfile(profile.id, event.target.checked)}
+                        aria-label={`选择 ${profile.name}`}
+                      />
+                    </td>
+                  )}
                   <td className="p-4 text-center">
                     <div className={`w-3 h-3 rounded-full mx-auto ${profile.status === 'running' ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]' : 'bg-slate-300'}`}></div>
                   </td>
