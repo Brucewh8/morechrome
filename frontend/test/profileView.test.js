@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import {
@@ -46,4 +47,12 @@ test('batch close button is enabled with a selected count and disabled while clo
     disabled: true,
     label: '正在结束...'
   });
+});
+
+test('profile list keeps action controls stable when notes are long', () => {
+  const appSource = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+
+  assert.match(appSource, /<table className="[^"]*\btable-fixed\b/);
+  assert.match(appSource, /<td className="[^"]*\bbreak-words\b[^"]*\bwhitespace-normal\b[^"]*\bmin-w-0\b/);
+  assert.match(appSource, /<td className="[^"]*w-\[11rem\][^"]*\bwhitespace-nowrap\b/);
 });

@@ -340,11 +340,11 @@ function App() {
         )}
 
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full table-fixed text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-sm font-semibold">
                 {isRunningView && (
-                  <th className="p-4 w-6">
+                  <th className="p-4 w-12">
                     <input
                       type="checkbox"
                       className="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
@@ -355,11 +355,11 @@ function App() {
                     />
                   </th>
                 )}
-                <th className="p-4 w-6">Status</th>
-                <th className="p-4">Profile Name</th>
-                <th className="p-4 hidden md:table-cell">Notes</th>
-                <th className="p-4">Proxy</th>
-                <th className="p-4 text-right">Actions</th>
+                <th className="p-4 w-16">Status</th>
+                <th className="p-4 w-[30%]">Profile Name</th>
+                <th className="p-4 hidden md:table-cell w-[28%]">Notes</th>
+                <th className="p-4 w-[24%]">Proxy</th>
+                <th className="p-4 text-right w-[11rem] whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -388,18 +388,18 @@ function App() {
                   <td className="p-4 text-center">
                     <div className={`w-3 h-3 rounded-full mx-auto ${profile.status === 'running' ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]' : 'bg-slate-300'}`}></div>
                   </td>
-                  <td className="p-4">
+                  <td className="p-4 min-w-0">
                     <div className="font-medium text-slate-800">{profile.name}</div>
                     <div
-                      className="text-xs text-slate-400 font-mono mt-1 w-max flex items-center gap-1 cursor-pointer group/copyid transition-colors hover:text-indigo-500"
+                      className="text-xs text-slate-400 font-mono mt-1 max-w-full flex items-center gap-1 cursor-pointer group/copyid transition-colors hover:text-indigo-500"
                       onClick={() => { navigator.clipboard.writeText(profile.id); alert(`Profile ID 已经复制到剪贴板！\n${profile.id}`); }}
                       title="点击一键复制 Profile ID 给 Python 调用"
                     >
-                      ID: {profile.id}
+                      <span className="truncate">ID: {profile.id}</span>
                       <Copy size={12} className="opacity-0 group-hover/copyid:opacity-100 transition-opacity" />
                     </div>
                   </td>
-                  <td className="p-4 text-slate-500 text-sm hidden md:table-cell">
+                  <td className="p-4 text-slate-500 text-sm hidden md:table-cell break-words whitespace-normal min-w-0 align-top">
                     {profile.notes || '-'}
                   </td>
                   <td className="p-4">
@@ -417,7 +417,7 @@ function App() {
                       <span className="text-slate-400 text-sm">Direct</span>
                     )}
                   </td>
-                  <td className="p-4 text-right space-x-2">
+                  <td className="p-4 text-right space-x-2 w-[11rem] whitespace-nowrap">
                     {profile.status === 'running' && profile.wsEndpoint && (
                       <button onClick={() => { navigator.clipboard.writeText(profile.wsEndpoint); alert('WebSocket URL copied! You can now paste this into your Python Playwright or Selenium script to control this browser.'); }} className="p-2 text-indigo-500 hover:bg-indigo-50 rounded-lg transition-colors inline-block" title="Copy Python Automation WS URL">
                         <Copy size={18} />
