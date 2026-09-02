@@ -10,18 +10,7 @@ MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 LAUNCHER_BIN="$BUILD_DIR/MoreChrome"
 MIN_MACOS_VERSION="${MIN_MACOS_VERSION:-13.0}"
-
-build_launcher_for_arch() {
-  local arch="$1"
-  local out_bin="$2"
-  local target="${arch}-apple-macos${MIN_MACOS_VERSION}"
-
-  xcrun swiftc "$ROOT_DIR/macos/MoreChromeLauncher/main.swift" \
-    -target "$target" \
-    -o "$out_bin" \
-    -framework Cocoa \
-    -framework WebKit
-}
+TARGET="arm64-apple-macos${MIN_MACOS_VERSION}"
 
 echo "[1/5] Building frontend assets..."
 cd "$ROOT_DIR/frontend"
@@ -52,14 +41,19 @@ if [ "$SWIFT_MAJOR" -lt 5 ] || { [ "$SWIFT_MAJOR" -eq 5 ] && [ "$SWIFT_MINOR" -l
 fi
 
 echo "Using deployment target macOS $MIN_MACOS_VERSION"
-echo "Building universal launcher (arm64 + x86_64)..."
-ARM64_BIN="$BUILD_DIR/MoreChrome.arm64"
-X64_BIN="$BUILD_DIR/MoreChrome.x86_64"
-build_launcher_for_arch "arm64" "$ARM64_BIN"
-build_launcher_for_arch "x86_64" "$X64_BIN"
-lipo -create "$ARM64_BIN" "$X64_BIN" -output "$LAUNCHER_BIN"
-rm -f "$ARM64_BIN" "$X64_BIN"
-echo "Launcher arch: $(lipo -info "$LAUNCHER_BIN")"
+echo "Building Apple Silicon launcher (arm64)..."
+xcrun swiftc "$ROOT_DIR/macos/MoreChromeLauncher/main.swift" \
+  -target "$TARGET" \
+  -o "$LAUNCHER_BIN" \
+  -framework Cocoa \
+  -framework WebKit
+
+LAUNCHER_ARCHS="$(lipo -archs "$LAUNCHER_BIN")"
+if [ "$LAUNCHER_ARCHS" != "arm64" ]; then
+  echo "error: Expected arm64 launcher, got: $LAUNCHER_ARCHS" >&2
+  exit 1
+fi
+echo "Launcher arch: $LAUNCHER_ARCHS"
 
 echo "[3/5] Creating app bundle structure..."
 rm -rf "$APP_DIR"
