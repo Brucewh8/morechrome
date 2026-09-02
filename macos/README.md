@@ -2,6 +2,8 @@
 
 ## 一键打包
 
+打包产物仅支持 Apple Silicon（M 系列处理器，`arm64`），不支持 Intel Mac。
+
 在仓库根目录执行：
 
 ```bash
