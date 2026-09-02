@@ -11,6 +11,13 @@ const { resolveChromeExecutablePath } = require('./chromePath');
 const activeBrowsers = new Map();
 const activeProxies = new Map(); // profileId -> local anonymized proxy URL
 const BROWSER_CLOSE_TIMEOUT_MS = parseInt(process.env.MORECHROME_BROWSER_CLOSE_TIMEOUT_MS || '10000', 10);
+const EXTENSION_UPDATE_COMPATIBLE_IGNORED_DEFAULT_ARGS = [
+    '--enable-automation',
+    '--disable-background-networking',
+    '--disable-extensions',
+    '--disable-default-apps',
+    '--disable-component-extensions-with-background-pages'
+];
 
 function withTimeout(promise, timeoutMs, errorMessage) {
     let timer = null;
@@ -54,6 +61,23 @@ function getConfiguredProxyAddress(profile) {
     }
     const host = profile.proxy.host;
     return host;
+}
+
+function buildPuppeteerLaunchOptions({ executablePath, args, profile }) {
+    return {
+        executablePath,
+        headless: false,
+        defaultViewport: null,
+        args,
+        enableExtensions: true,
+        ignoreDefaultArgs: EXTENSION_UPDATE_COMPATIBLE_IGNORED_DEFAULT_ARGS,
+        env: {
+            ...process.env,
+            TZ: profile.timezone || 'Asia/Tokyo',
+            LANGUAGE: profile.language || 'en-US',
+            LANG: (profile.language || 'en-US').replace('-', '_') + '.UTF-8'
+        }
+    };
 }
 
 async function buildStartupPage(profile, displayedProxyIp) {
@@ -258,24 +282,11 @@ async function launchBrowser(profile) {
 
     try {
         const executablePath = resolveChromeExecutablePath();
-        const browser = await puppeteer.launch({
+        const browser = await puppeteer.launch(buildPuppeteerLaunchOptions({
             executablePath,
-            headless: false,
-            defaultViewport: null,
-            args: args,
-            ignoreDefaultArgs: [
-                '--enable-automation',
-                '--disable-extensions',
-                '--disable-default-apps',
-                '--disable-component-extensions-with-background-pages'
-            ],
-            env: {
-                ...process.env,
-                TZ: profile.timezone || 'Asia/Tokyo',
-                LANGUAGE: profile.language || 'en-US',
-                LANG: (profile.language || 'en-US').replace('-', '_') + '.UTF-8'
-            } // Override Timezone and Language globally for this instance
-        });
+            args,
+            profile
+        }));
 
         activeBrowsers.set(profile.id, browser);
 
@@ -347,5 +358,7 @@ function getBrowserStatus(profileId) {
 module.exports = {
     launchBrowser,
     closeBrowser,
-    getBrowserStatus
+    getBrowserStatus,
+    buildPuppeteerLaunchOptions,
+    EXTENSION_UPDATE_COMPATIBLE_IGNORED_DEFAULT_ARGS
 };
