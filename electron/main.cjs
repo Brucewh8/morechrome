@@ -1,13 +1,19 @@
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
-const { app, BrowserWindow, dialog } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog } = require('electron');
+const {
+    createCloseToTrayHandler,
+    createTrayMenuTemplate
+} = require('./windowTrayController.cjs');
+const { getIconCandidates } = require('./iconResolver.cjs');
 
 const APP_HOST = '127.0.0.1';
 const APP_PORT = 3001;
 const MCP_PORT = 39200;
 
 let mainWindow = null;
+let tray = null;
 let apiServer = null;
 let mcpServer = null;
 let quitting = false;
@@ -22,16 +28,26 @@ function getResourcePath(...parts) {
 }
 
 function resolveWindowIcon() {
-    const candidates = [
-        getResourcePath('assets', 'menubar-logo-monochrome.png'),
-        getResourcePath('macos', 'assets', 'menubar-logo-monochrome.png')
-    ];
+    const candidates = getIconCandidates().map(parts => getResourcePath(...parts));
 
     return candidates.find(candidate => fs.existsSync(candidate));
 }
 
 function requireResourceModule(...parts) {
     return require(getResourcePath(...parts));
+}
+
+function showMainWindow() {
+    if (!mainWindow) {
+        createMainWindow();
+        return;
+    }
+
+    if (mainWindow.isMinimized()) {
+        mainWindow.restore();
+    }
+    mainWindow.show();
+    mainWindow.focus();
 }
 
 function requestJson(targetPath, timeoutMs = 1000) {
@@ -149,7 +165,31 @@ function createMainWindow() {
         mainWindow = null;
     });
 
+    mainWindow.on('close', createCloseToTrayHandler({
+        isQuitAllowed: () => quittingApproved,
+        hideWindow: () => mainWindow?.hide()
+    }));
+
     mainWindow.loadURL(`http://${APP_HOST}:${APP_PORT}`);
+}
+
+function createTray() {
+    if (tray) {
+        return;
+    }
+
+    const icon = resolveWindowIcon();
+    if (!icon) {
+        return;
+    }
+
+    tray = new Tray(icon);
+    tray.setToolTip('MoreChrome');
+    tray.setContextMenu(Menu.buildFromTemplate(createTrayMenuTemplate({
+        showWindow: showMainWindow,
+        quitApp: () => app.quit()
+    })));
+    tray.on('click', showMainWindow);
 }
 
 async function verifyQuitAllowed() {
@@ -179,6 +219,7 @@ async function bootstrap() {
 
     await startServices();
     createMainWindow();
+    createTray();
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) {
@@ -195,13 +236,7 @@ if (!singleInstanceLock) {
     app.quit();
 } else {
     app.on('second-instance', () => {
-        if (mainWindow) {
-            if (mainWindow.isMinimized()) {
-                mainWindow.restore();
-            }
-            mainWindow.show();
-            mainWindow.focus();
-        }
+        showMainWindow();
     });
 
     app.on('before-quit', event => {
@@ -235,7 +270,9 @@ if (!singleInstanceLock) {
     });
 
     app.on('window-all-closed', () => {
-        app.quit();
+        if (quittingApproved) {
+            app.quit();
+        }
     });
 
     bootstrap().catch(async error => {

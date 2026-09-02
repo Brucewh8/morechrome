@@ -45,11 +45,16 @@
         ]
       },
       {
+        "from": "windows/assets/MoreChrome.ico",
+        "to": "assets/MoreChrome.ico"
+      },
+      {
         "from": "macos/assets/menubar-logo-monochrome.png",
         "to": "assets/menubar-logo-monochrome.png"
       }
     ],
     "win": {
+      "icon": "windows/assets/MoreChrome.ico",
       "signAndEditExecutable": false,
       "target": [
         {
